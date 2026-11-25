@@ -87,6 +87,8 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 - 不夹带历史缺陷、流程文档、无关基础设施整理、重构或超区间 backport。公共 CI 的临时诊断及撤销是明确的流程例外，不能保留在最终有效 diff 中。
 - 对扫描误报、漏报、已兼容和未确认项保留证据；不在升级 PR 中夹带修复扫描引擎。
 
+每次适配、代码评审或 CI 归因发现扫描误报、漏报或证据不准确时，按配套接口 Skill 的[统一归档规则](../vllm-ascend-main2main/references/scanner-feedback.md)立即写入同一反馈目录。在当前升级摘要中列出案例路径和同步状态，供后续优化 agent 按原扫描输入复现。
+
 ### 提交与签署
 
 - 每个独立根因/适配点一个 git commit -s，使用实际项目身份添加 Signed-off-by；这里不默认要求 GPG/SSH -S。

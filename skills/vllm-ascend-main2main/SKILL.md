@@ -91,6 +91,8 @@ Attribute every candidate to the exact upstream PR/commit and diff location, ass
 
 Record each finding as confirmed adaptation needed, already compatible/no change, false positive, or unresolved, with evidence and rationale. Record false negatives discovered by CI/source review as well. A statically proven break does not need a manufactured failing CI run before adaptation; do not invent runtime proof.
 
+At scan review (including cached scans), archive each evidenced inaccurate result using [scanner feedback](references/scanner-feedback.md). Hand the original scan identity and archive paths to the PR workflow so later implementation, review and CI findings can extend the same cases.
+
 Only confirmed new-interval problems enter the upgrade repair list. Keep predecessor-range issues with the predecessor PR; report historical issues separately. Do not repair the engine or add unrelated cleanup, defensive fallbacks, speculative fixes, historical debt, or forward backports in the upgrade PR.
 
 Pass confirmed findings to vllm-ascend-main2main-pr for implementation: exact upstream cause before edits, vllm_version_is for lane selection, minimal explicit fixes without silent fallbacks or weakened tests, and one Signed-off-by commit per independent adaptation. This analysis skill does not independently push changes, comment on PRs, or trigger CI.

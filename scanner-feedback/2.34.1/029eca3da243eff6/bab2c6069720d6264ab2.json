@@ -1,0 +1,26 @@
+{
+  "actual": "Required Upgrade Work: monkey_patch / call_arguments",
+  "ascend_sha": "4b3bd7ebe51094f3afa5288bb7a3316d12d3154e",
+  "case_id": "029eca3da243eff6",
+  "engine_sha": "9398ca5f084659fd78a0f71c07813733980d2b88",
+  "engine_version": "2.34.1",
+  "evidence": [
+    "https://github.com/vllm-project/vllm/pull/56492",
+    "https://github.com/vllm-project/vllm/blob/1b95bc6c6b93953e02f04ee3ee80189c8a761900/vllm/config/vllm.py#L3191",
+    "https://github.com/vllm-project/vllm/blob/1b95bc6c6b93953e02f04ee3ee80189c8a761900/vllm/v1/worker/gpu_worker.py#L976",
+    "https://github.com/vllm-project/vllm-ascend/blob/4b3bd7ebe51094f3afa5288bb7a3316d12d3154e/vllm_ascend/platform.py#L101",
+    "https://github.com/vllm-project/vllm-ascend/blob/4b3bd7ebe51094f3afa5288bb7a3316d12d3154e/vllm_ascend/worker/worker.py#L1371",
+    "https://github.com/vllm-project/vllm-ascend/blob/4b3bd7ebe51094f3afa5288bb7a3316d12d3154e/vllm_ascend/patch/worker/patch_model_runner.py#L27"
+  ],
+  "expected": "保留可选参数签名差异提示；当前 NPU 初始化路径无需适配。",
+  "finding_id": "029eca3da243eff6",
+  "kind": "false_positive",
+  "new_sha": "1b95bc6c6b93953e02f04ee3ee80189c8a761900",
+  "old_sha": "24420b7a341af37a9bc3186e6fc6062512e0aa58",
+  "profile": "exact-contracts",
+  "reason": "新增参数只在支持 extensible KV cache 的 GPU 分支传入；NPUWorker 自有初始化路径不传该参数。报告对运行路径的判定过强；尚未定位引擎内部的具体判定函数。",
+  "reason_status": "hypothesis",
+  "scenario": "main2main",
+  "stage": "scan-review",
+  "symbol": "GPUModelRunner.initialize_kv_cache / Ascend replacement"
+}
