@@ -1,6 +1,6 @@
 ---
 name: vllm-ascend-main2main
-description: Run exact upstream commit-range interface analysis only for a confirmed vllm-ascend main2main upgrade PR changing .github/vllm-main-verified.commit, including combined tag/commit and stacked upgrades. Verify candidates against both source trees and reuse matching scans. Do not use for ordinary PRs, tag-only upgrades, or generic unresolved compatibility inquiries.
+description: Detect interface breaks in a new, exact upstream commit interval when preparing or implementing a vllm-ascend main2main verified-main pin advance that needs range analysis. Reuse matching reports and verify candidates against both source trees. Ordinary adaptation commits and maintenance of an unchanged interval use source review and targeted validation.
 ---
 
 # vLLM Ascend Main2Main
@@ -15,14 +15,20 @@ This analyzer supports the type-specific workflow in the companion vllm-ascend-m
 - Loading or reviewing this skill does not itself authorize a scan. Respect read-only review scope and do not initiate an implementation/CI workflow just because a PR qualifies.
 - For later work on the same upgrade PR, classify the whole diff, not just the latest commit. If the upgrade was removed from the whole PR, leave this workflow.
 
+### Decide whether to run the analyzer
+
+A qualifying PR establishes scope. For an automatic run, the current task must be preparing or implementing a concrete main-pin advance and need discovery of interface breaks in its newly assigned upstream interval. Read the [PR workflow trigger rules](../vllm-ascend-main2main-pr/SKILL.md). Continue below only for that new-interval analysis.
+
+Check for a completed report before invoking the script. Reuse it when the exact old/new SHAs, pre-adaptation downstream SHA, engine fingerprint, and external source SHAs match. If the current new-interval analysis needs a report and has no valid match, run `validate` and `predict` against the fixed pre-adaptation snapshot before landing the new pin and its adaptations.
+
+For maintenance of the same upstream interval, read existing evidence and inspect the affected source and tests directly. A later adaptation commit, review, CI failure, rebase, missing or invalid report, or change to baseline/engine/external-source fingerprints alone leaves the scanner idle. Reassess the interval when the main pin or predecessor boundary actually advances. If the task remains within the same interval, record any stale evidence or missing coverage in the handoff.
+
 ### Select the interval and pre-adaptation baseline
 
 1. Direct upgrade: old is the PR baseline's main marker; new is the proposed target. Use the clean vllm-ascend snapshot before this upgrade's adaptations.
 2. Continuation A → B → C: the predecessor owns A → B. Scan only old=B to new=C against a clean snapshot containing the pinned predecessor adaptations but none of the new B → C adaptations. Record predecessor PR/head SHA and the inherited squash commit; do not accidentally scan A → C using the final target branch marker.
 3. Combined tag/commit: pin this same pre-adaptation snapshot before editing version guards. Scan the commit interval against that independent snapshot even if tag adjustments have already begun in the implementation checkout.
-4. Existing PR missing a scan: reconstruct the appropriate pre-adaptation snapshot. Do not treat already-fixed code as the original baseline.
-
-Run validate/predict and review findings before first changing the main marker. Reuse a completed scan only if exact old/new SHAs, downstream baseline SHA, engine version/source fingerprint, and all external source SHAs still match. Do not rescan merely for later adaptation commits or description edits. Rerun if inputs change, results are absent/invalid, or the user requests a fresh scan within this eligible upgrade. Rebase or predecessor synchronization requires rechecking that fingerprint and responsibility interval.
+4. If carrying out eligible new-interval analysis on an existing PR, reconstruct the pre-adaptation baseline corresponding to that interval. Use the snapshot before the relevant fixes.
 
 ## Analysis workflow
 
@@ -30,7 +36,7 @@ Use only the gray engine pinned by [engine-lock.json](engine-lock.json): zhao-st
 
 The default independent checkout is $CODEX_HOME/cache/main2main-engines/<locked-sha>, or ~/.codex/cache/main2main-engines/<locked-sha> when CODEX_HOME is unset. Pass --engine-root to use another independent checkout of exactly the same repository and SHA. Before execution the adapter verifies origin, HEAD, clean tracked files, and all 23 Python files against canonical Git-byte hashes. Missing/wrong engines fail explicitly; never fall back to --ascend-root. Read the engine preparation instructions in references/cli-and-output.md before the first run. Updating the pin requires an intentional lock update and validation, not moving with a branch tip. This invokes only the packaged interface_contracts engine; workflow kickoff, adapter/QA model calls, and hardware CI are outside this analysis command.
 
-After the invocation gate passes, invoke the shared engine's fixed `main2main` scenario, which runs the full exact-contract plan. The separate `vllm-interface` upstream-PR scenario analyzes direct imports, overrides, and exact downstream calls while excluding monkey patches; it is an engine/CI entry point, not a reduced main2main skill mode.
+When a fresh scan is required, invoke the shared engine's fixed `main2main` scenario, which runs the full exact-contract plan. The separate `vllm-interface` upstream-PR scenario analyzes direct imports, overrides, and exact downstream calls while excluding monkey patches; it is an engine/CI entry point, not a reduced main2main skill mode.
 
 ## Required inputs
 
@@ -43,14 +49,14 @@ Resolve and record before analysis:
 
 Require the vLLM working tree HEAD to equal `new` and the vllm-ascend working tree HEAD to equal `--expect-ascend-sha`. Do not guess a missing version or analyze a dirty, unintended checkout.
 
-## Mandatory workflow after the gate passes
+## Workflow for a new-interval scan or a matching report
 
 1. Read [references/analysis-contract.md](references/analysis-contract.md) before interpreting or promoting findings.
-2. Run `validate --engine-mode new` to regenerate the live dependency graph. Treat unresolved bindings as review items, not guessed relationships.
-3. Run `predict` for the exact old/new range. Use the pre-upgrade vllm-ascend baseline so later adaptations cannot hide the original break.
+2. If a fresh scan is required, run `validate --engine-mode new` to regenerate the live dependency graph. Treat unresolved bindings as review items, not guessed relationships.
+3. For that fresh scan, run `predict` for the exact old/new range using the fixed pre-adaptation baseline. With a matching completed report, start at step 4.
 4. Read `main2main-introduced-breaks.csv` first. Keep `preexisting` and `analysis_unresolved` out of the upgrade repair list.
 5. Verify the four action gates and independently inspect both source trees before proposing any code change. A tool classification is a candidate, not authorization to patch.
-6. Use `evaluate` only when an actual vllm-ascend adaptation commit is available.
+6. For requested adaptation-coverage comparison, prefer the saved introduced-break report and the actual vllm-ascend commit diff. `evaluate` can start analysis on a cache miss, so run it only when this task already qualifies for new-interval analysis and has an actual adaptation commit.
 7. Keep exact dynamic callsite and return-protocol checks in the default profile. Use `--profile expanded` only when the user explicitly asks for legacy static field/call-protocol, registration, or broad review tables.
 8. Confirm `metadata.scenario=main2main` and inspect `metadata.analysis_plan.capabilities` and `metadata.timings_seconds` when execution scope or runtime cost matters.
 

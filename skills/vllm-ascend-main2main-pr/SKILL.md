@@ -23,18 +23,29 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 - 后续修复继续依据整个 PR 的升级类型，不因当前 commit 未修改标记而退出。若整个 PR 已撤销升级，重新分类并退出。
 - 记录仓库、目标分支、base/head SHA、旧/新 commit 或 tag、下游基线及接续关系。信息不足先读取源文件核实，不猜测目标或版本。
 
+### 接口检测脚本的触发条件
+
+只有当前任务正在实施或准备推进 `.github/vllm-main-verified.commit`，已经确定本次新增责任区间的 upstream old/new，并且需要发现这个区间引入的上下游接口断裂，才进入检测判断。触发单位是本次要分析的上游升级区间。先找已完成的匹配报告，只有确需检测且没有可复用报告时，调用 [接口分析 Skill](../vllm-ascend-main2main/SKILL.md) 执行 `validate` / `predict`。
+
+| 当前任务 | 接口检测 |
+|---|---|
+| 首次为新的 main pin 准备适配，或推进目标 pin 后需要分析新增责任区间 | 确定新的区间及其适配前下游基线，优先复用匹配报告，缺少匹配报告时执行 |
+| 上游责任区间不变，只加下游适配 commit、修 CI、rebase、做 review 或更新描述 | 使用已有证据，按需核对相关源码和定向测试，跳过检测脚本 |
+| 上游责任区间不变，仅基线、外部源码或引擎指纹变化，或旧扫描报告缺失/失效 | 记录报告适用范围或证据缺口，按需核对相关源码，跳过检测脚本 |
+| 仅调整 release tag、改标记格式或回滚 pin | 跳过 commit 区间检测 |
+
+复用报告要核对 exact old/new、适配前下游基线、引擎版本/源码指纹和外部源码 SHA。指纹用来判断报告能否作为当前证据。已有 pin 变更出现在整个 PR diff 中，只说明 PR 类型。相同区间的后续维护不因此重新进入检测流程。
+
 ## 2. 流程 A：仅升级 commit id，直接升级
 
 **范围：仅处理本次上游 old → new 区间引入、下游尚未适配的问题。**
 
 1. 固定区间与基线：从 PR 基线标记读取 old，明确拟升级的 new；验证上游提交关系。下游基线为本次适配前、对应 old 的干净代码快照，记录确切 SHA。
-2. 首次修改 main 标记前，调用配套 vllm-ascend-main2main Skill 执行接口检测与区间分析。已存在 PR 若缺少扫描，重建适配前基线后补扫，不用修复后的代码作为原始基线。
+2. 按第 1 节判定是否检测。要检测时，使用适配前的独立基线，在落此次新 pin 和适配前完成区间分析。
 3. 逐项结合上下游源码确认依赖关系、契约变化、版本线路和已有兼容处理。记录“需要适配 / 已兼容无需修改 / 误报 / 未确认”；工具只是提示，不能直接按清单改代码。
 4. 按第 6 节先证明根因，再做必要适配。每个独立适配点一个 Signed-off-by commit；版本标记单独清晰提交。避免历史问题、无关重构和超区间前瞻适配。
 5. 按第 7 节编写逐项对应的 PR 描述，提交 PR。
 6. 执行 [统一 CI 闭环](references/ci-cycle.md)，CI 新发现的问题仍须证明属于本次区间。
-
-扫描只在 exact old/new、下游基线、引擎版本/源码指纹及外部源码 SHA 全部一致时复用。后续普通修复、提交或描述更新不自动重扫；输入变化、结果缺失/无效或用户要求时重扫。
 
 ## 3. 流程 B：仅升级 commit id，接续前序升级 PR
 
@@ -43,9 +54,9 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 1. 固定旧 PR 地址、采用的 head SHA、A/B/C 和目标分支。区分整个 PR 的 A → C diff 与本次负责的 B → C 区间。
 2. 在新分支将旧 PR 的继承修改合成一个 Signed-off-by commit，记录来源 PR/SHA。不重写旧 PR 历史，不把新适配混入继承提交。
 3. 固定下游扫描基线：包含所采用的旧 PR 适配、尚未进行 B → C 适配的干净快照。上游 old=B、new=C；不能机械使用最终目标分支的 A 作为此次扫描 old。
-4. 调用 vllm-ascend-main2main 扫描 B → C，按 A 的源码复核及共同修改规则，仅修复新增区间问题。新增适配分别签署提交。
+4. 按第 1 节判定是否检测。需要时，仅检测新增责任区间 B → C。按 A 的源码复核及共同修改规则，仅修复新增区间问题。新增适配分别签署提交。
 5. 如果失败由 A → B 引入，记录为前序 PR 依赖，等待旧 PR 修复后同步；不在新 PR 中另做旧区间补丁。
-6. 同步旧 PR 或 rebase 后，保持继承内容与新增内容可区分，更新来源 SHA。前序仍未合入时维护单一继承提交；如果旧 PR 已合入目标分支，以新目标基线重新计算 diff，避免重复继承。检查扫描指纹并补充受影响的验证。
+6. 同步旧 PR 或 rebase 后，保持继承内容与新增内容可区分，更新来源 SHA。前序仍未合入时维护单一继承提交；如果旧 PR 已合入目标分支，以新目标基线重新计算 diff，避免重复继承。核对已有证据适用范围并补充受影响的验证。若实际引入了需要检测的新责任区间，回到第 1 节。
 7. PR 描述分别列出继承修改与 B → C 新增适配，执行 [统一 CI 闭环](references/ci-cycle.md)。前序问题未解决时明确依赖，不宣称完成。
 
 ## 4. 流程 C：仅升级 tag，不升级 commit id
@@ -65,7 +76,7 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 
 1. 先固定 old/new commit、old/new tag 和适配前下游基线。存在前序 PR 时，先按 B 建立继承提交、划分新增区间。
 2. 先按 C 搜索旧版本号，分析并处理允许范围内的版本判断。
-3. 再调用 vllm-ascend-main2main 扫描本次 commit 区间。即使步骤 2 已开始修改，也必须使用步骤 1 固定的独立基线快照，避免新适配掩盖原始问题。
+3. 按第 1 节判定是否检测 main commit 区间。确需检测时使用步骤 1 固定的独立基线快照，即使工作分支已经开始修改 release 版本判断。
 4. 按 A 完成源码复核和必要适配。每个修改点注明属于 commit 区间、tag 调整或两者共同需要，区分 main/release 行为。
 5. 超出 commit 区间且不属于允许 tag 调整的修改，提供具体证据和方案后人工确认。按第 7 节提交 PR，执行 [统一 CI 闭环](references/ci-cycle.md)。
 
@@ -83,11 +94,29 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 
 - 需要区分上游双版本时使用 vllm_version_is；不用参数存在性/值、函数签名、hasattr、getattr 或捕获异常推断版本。普通业务条件不受此限制。两条线路相同时不添加无用版本分支。
 - 不吞异常、不静默返回默认值、不假装成功，不用兜底规避错误；不兼容应正常暴露。
-- 不删除/跳过测试、弱化断言、降低阈值或测试负载来通过 CI。保持非目标线路行为，按根因决定修实现还是测试，采用能验证受影响行为的测试或具体验证证据。
+- 不删除/跳过测试、弱化断言、降低阈值或测试负载来通过 CI。保持非目标线路行为，按根因决定修实现还是 fixture，优先在现有用例中观察受影响的输出、调用、状态或异常。现有用例走不到关键路径时，补能稳定复现缺陷的定向测试。
 - 不夹带历史缺陷、流程文档、无关基础设施整理、重构或超区间 backport。公共 CI 的临时诊断及撤销是明确的流程例外，不能保留在最终有效 diff 中。
 - 对扫描误报、漏报、已兼容和未确认项保留证据；不在升级 PR 中夹带修复扫描引擎。
 
 每次适配、代码评审或 CI 归因发现扫描误报、漏报或证据不准确时，按配套接口 Skill 的[统一归档规则](../vllm-ascend-main2main/references/scanner-feedback.md)立即写入同一反馈目录。在当前升级摘要中列出案例路径和同步状态，供后续优化 agent 按原扫描输入复现。
+
+### 按契约变化选择改法
+
+按第 1–5 节确定本次可改范围，再写清「哪个版本的哪个边界变了、失败路径实际走到哪、已有行为要保留什么」。按首个不兼容边界定位下表，只执行当前证据支持的适配。一个修改涉及多个边界时，沿调用链逐段核对。
+
+| 查到的变化 | 改法与验收入口 |
+|---|---|
+| 上游换了调用签名，包括绑定成功但参数含义错位 | [检查参数是否能等价转换，再决定是否保留旧签名 wrapper](references/upgrade-review-cases.md#signature) |
+| 符号迁移、删除，或上游已实现旧 override | [按实际导入与调用路径选分支，核对是否可直接继承](references/upgrade-review-cases.md#imports) |
+| 同类 API 的变化影响多个调用点 | [逐调用点核对语义，再决定就地适配或共享 helper](references/upgrade-review-cases.md#call-sites) |
+| 共享输出、数据布局或路由顺序变了 | [查齐调用者、数据生产者和设备入口](references/upgrade-review-cases.md#ownership) |
+| 失败只发生在测试、本次方案撤回、旧版即将退出 | [判断修 fixture 还是实现，按方案或支持版本清理关联改动](references/upgrade-review-cases.md#tests-and-cleanup) |
+
+表外场景仍用本节根因证据：对照固定版本的定义和实际调用链，证明首个不兼容边界后再设计最小改动。对环境错误走 [CI 分类流程](references/ci-cycle.md)，对未证实的推测保留 unresolved。
+
+### 复核评审反馈
+
+按评论对应的原始 SHA 定位问题，再在固定的当前 head 核对实现和后续提交。对涉及回改的评审记录评论、处理提交和验证范围。线程状态和当前代码结论各自核查，见 [评审复核示例](references/upgrade-review-cases.md#review-evidence)。
 
 ### 提交与签署
 
@@ -100,7 +129,7 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 
 参考 [PR #11709](https://github.com/vllm-project/vllm-ascend/pull/11709) 的逐项对应格式，不继承其历史问题或超区间修改例外。
 
-说明升级类型、old/new commit/tag、目标 base/head、下游基线、扫描引擎及指纹、扫描结果、误报/漏报/未确认项。接续时注明旧 PR/SHA、继承内容和新增责任区间；tag 升级说明 main/release 差异。
+说明升级类型、old/new commit/tag、目标 base/head 和下游基线。适用时列出扫描区间、引擎指纹、扫描结果、误报/漏报/未确认项。接续时注明旧 PR/SHA、继承内容和新增责任区间；tag 升级说明 main/release 差异。
 
 | 下游修改点（文件/符号及 diff） | 上游 PR / 具体 diff 与提交 | 为什么必须修改 | main/release/both | 验证 SHA、用例与结果 |
 |---|---|---|---|---|
@@ -110,7 +139,7 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 完成前重新检查整个 PR diff：
 
 1. 类型和责任区间正确，所有适配都有明确原因、必要性和逐项描述，无猜测性或无关修改。
-2. 版本区分、代码行为及原有测试标准满足第 6 节；独立修改点均已 Signed-off-by。
-3. 临时继续执行修改已撤销，扫描仍匹配固定输入，必要的重新分析完成。
+2. 版本区分、代码行为及原有测试标准满足第 6 节，已核对影响最终 diff 的评审意见及其修改证据，独立修改点均已 Signed-off-by。
+3. 临时继续执行修改已撤销。引用扫描结果时已核对其输入和适用范围，当前受影响路径已有源码和验证证据。
 4. 修复对应的定向验证通过；最终 PR head SHA 在正常策略下的双版本必要 CI 全部通过，预期测试实际执行完成。
 5. 没有未解决的前序依赖或环境阻塞。旧 SHA 成功、部分任务成功、意外跳过和仅外层 workflow 绿色都不等于完成；如仍阻塞，如实报告状态和恢复条件。
