@@ -3319,8 +3319,8 @@
     },
     {
       "path": "skills/vllm-ascend-main2main/SKILL.md",
-      "sha256": "f710815459b4d2ad59596f3038e1831f1f50ac485e54181c96d90c532311ded3",
-      "bytes": 9466
+      "sha256": "8ee72311720920395386db89d067d5096a1b5bff65444fe83c863844d1ddd907",
+      "bytes": 10481
     },
     {
       "path": "skills/vllm-ascend-main2main/skill_usage.md",
@@ -3514,13 +3514,18 @@
     },
     {
       "path": "skills/vllm-ascend-main2main-pr/SKILL.md",
-      "sha256": "7f7f8b96b362d3c5147f70126a299819b8dc44c3d9e2a409062963ec9496f135",
-      "bytes": 11561
+      "sha256": "8231d4048f1363ab6f51bc0881fa16f91eeaf85494231d128b28ed4f85065411",
+      "bytes": 15413
     },
     {
       "path": "skills/vllm-ascend-main2main-pr/references/ci-cycle.md",
       "sha256": "c56e2fb32408e96427f1655b78668b4fb055e9ea45443fa24488968ae2cf72b5",
       "bytes": 5508
+    },
+    {
+      "path": "skills/vllm-ascend-main2main-pr/references/upgrade-review-cases.md",
+      "sha256": "def888986908b0a3cef8c732c30dd8c2f4f6d8da2ba78fa5192c2fdf8801dd39",
+      "bytes": 13413
     },
     {
       "path": "skills/vllm-ascend-main2main/engine-lock.json",

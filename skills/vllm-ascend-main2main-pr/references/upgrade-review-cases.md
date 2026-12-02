@@ -2,7 +2,7 @@
 
 从 [SKILL.md 的问题分流](../SKILL.md) 选择需要的一节。先对照本次升级的 upstream old/new、支持的 release 和下游实际入口，再使用相应做法。下面的符号和版本用于说明判断过程，具体参数、默认值、路由顺序由本次源码决定。
 
-案例快照来自 [vLLM Ascend #21469](https://github.com/vllm-project/vllm-ascend/pull/21469) 的 `0a1b31c84`。该快照的 main pin 为 `ba15685ab → c410543d9`，release 为 `v0.33.0`。早期机器人评审针对 `278af6659c`，当时目标 pin 为 `feb4cb019`。 [提交列表](https://github.com/vllm-project/vllm-ascend/pull/21469/commits) · [pin 提交](https://github.com/vllm-project/vllm-ascend/commit/3248826b887345915a47dc005df5ecf00bf2ac37)
+除临时参数打包反例外，案例快照来自 [vLLM Ascend #21469](https://github.com/vllm-project/vllm-ascend/pull/21469) 的 `0a1b31c84`。该快照的 main pin 为 `ba15685ab → c410543d9`，release 为 `v0.33.0`。早期机器人评审针对 `278af6659c`，当时目标 pin 为 `feb4cb019`。 [提交列表](https://github.com/vllm-project/vllm-ascend/pull/21469/commits) · [pin 提交](https://github.com/vllm-project/vllm-ascend/commit/3248826b887345915a47dc005df5ecf00bf2ac37)
 
 <a id="signature"></a>
 
@@ -33,6 +33,38 @@
 - **这样改。** 差异简单且各处语义不同，就在实际调用点保留语义。#21469 删除全局 `get_config_hash`，release 使用 `compute_hash()`，main 的 EPLB 使用 `hash_config_cached`，Mooncake namespace 用非缓存 `hash_config`。
 - **换个场景。** 如果多处确实共享同一个契约，例如同一协议转换和错误行为，优先复用已有 helper。是否共用取决于契约是否一致，而非调用数量。
 - **怎么验。** 从各调用点检查最终键及依赖的行为，例如缓存调用次数、配置变化后的失效或 namespace 输入。测试选择实际受影响的行为。 [哈希评审](https://github.com/vllm-project/vllm-ascend/pull/21469#discussion_r4611698255) · [修改](https://github.com/vllm-project/vllm-ascend/commit/6995e0b3c11c89c6f682222deaf8edb53543f501)
+
+<a id="temporary-argument-packing"></a>
+
+## 反例：为临时版本兼容打包共有参数
+
+[#23156](https://github.com/vllm-project/vllm-ascend/pull/23156) 的 DFlash、DSpark 和 TargetDependentAR 都有 `set_attn()` 兼容逻辑。main 需要 `kernel_block_sizes`，v0.34.0 的父类调用只接收前五个参数。原写法为共用这五个参数引入了 `attn_args` 元组。即使已经显式使用 `vllm_version_is`，退出 v0.34.0 支持时只删旧分支，仍会留下这层参数打包。
+
+```python
+# 反例
+attn_args = (model_state, kv_cache_config, block_tables, target_input_buffers, target_attn_groups)
+if vllm_version_is("0.34.0"):
+    super().set_attn(*attn_args)
+else:
+    assert kernel_block_sizes is not None, "kernel_block_sizes is required by vLLM main"
+    super().set_attn(*attn_args, kernel_block_sizes)
+
+# 保留共有参数的普通传法，只控制新增参数是否传入
+assert kernel_block_sizes is not None or vllm_version_is("0.34.0"), (
+    "kernel_block_sizes is required by vLLM main"
+)
+super().set_attn(
+    model_state,
+    kv_cache_config,
+    block_tables,
+    target_input_buffers,
+    target_attn_groups,
+    **({} if vllm_version_is("0.34.0") else {"kernel_block_sizes": kernel_block_sizes}),
+)
+```
+
+- **下次怎么删。** 例如 release 升到 v0.35.0 后，先核对它与当前 main 的 `set_attn()` 签名。若两版都接收 `kernel_block_sizes`，把条件展开换成直接传 `kernel_block_sizes=kernel_block_sizes`，按两版契约收紧入口和校验，清理仅用于 v0.34.0 的测试分支。版本号更新时逐处确认旧分支还是否有用。
+- **校验按行为保留。** 案例保留 main 对 `kernel_block_sizes` 的检查，避免 `None` 触发按草稿层重新推导块大小的路径。语义一致、确有复用价值的转换仍可使用 helper。 [三处实际修改](https://github.com/vllm-project/vllm-ascend/pull/23156/commits/b9735a82a6548f1b0270451621f240f718bc08b8)
 
 <a id="ownership"></a>
 

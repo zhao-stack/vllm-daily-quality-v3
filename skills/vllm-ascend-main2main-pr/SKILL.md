@@ -93,6 +93,7 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 ### 最小、明确的修改
 
 - 需要区分上游双版本时使用 vllm_version_is；不用参数存在性/值、函数签名、hasattr、getattr 或捕获异常推断版本。普通业务条件不受此限制。两条线路相同时不添加无用版本分支。
+- 兼容某个 release 时，让临时差异留在调用点。两版共用的参数直接传递，只在 `vllm_version_is(...)` 分支里处理有差异的参数。避免为了短期兼容把原有参数打包成元组、字典或包装函数。接手下一次 release 升级时，确认两版已采用相同调用方式后，删除旧版分支并恢复普通调用。见 [`set_attn` 参数转发反例](references/upgrade-review-cases.md#temporary-argument-packing)。
 - 不吞异常、不静默返回默认值、不假装成功，不用兜底规避错误；不兼容应正常暴露。
 - 不删除/跳过测试、弱化断言、降低阈值或测试负载来通过 CI。保持非目标线路行为，按根因决定修实现还是 fixture，优先在现有用例中观察受影响的输出、调用、状态或异常。现有用例走不到关键路径时，补能稳定复现缺陷的定向测试。
 - 不夹带历史缺陷、流程文档、无关基础设施整理、重构或超区间 backport。公共 CI 的临时诊断及撤销是明确的流程例外，不能保留在最终有效 diff 中。
