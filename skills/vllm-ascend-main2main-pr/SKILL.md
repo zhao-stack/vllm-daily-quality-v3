@@ -144,3 +144,5 @@ description: Implement, continue, or review only vllm-ascend main2main upgrade P
 3. 临时继续执行修改已撤销。引用扫描结果时已核对其输入和适用范围，当前受影响路径已有源码和验证证据。
 4. 修复对应的定向验证通过；最终 PR head SHA 在正常策略下的双版本必要 CI 全部通过，预期测试实际执行完成。
 5. 没有未解决的前序依赖或环境阻塞。旧 SHA 成功、部分任务成功、意外跳过和仅外层 workflow 绿色都不等于完成；如仍阻塞，如实报告状态和恢复条件。
+
+任务中确认升级 PR 已实际合入，或回查已合入的升级时，执行 [合入后检查仍开放的 PR](references/ci-cycle.md#post-merge-pr-check)。升级 PR 目前只通过了 CI 或还在等待合入时，将这项检查记为待执行。
